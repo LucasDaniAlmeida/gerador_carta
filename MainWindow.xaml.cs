@@ -24,8 +24,7 @@ namespace gerador_carta
         private static readonly SolidColorBrush CorCiano = Brush(0, 160, 194);       // #00A0C2
         private static readonly SolidColorBrush CorFundoSuave = Brush(237, 243, 245); // #EDF3F5
         private static readonly SolidColorBrush CorBorda = Brush(217, 225, 228);      // #D9E1E4
-        private static readonly SolidColorBrush CorLaranja = Brush(243, 112, 33);     // #F37021
-
+        
         public MainWindow()
         {
             InitializeComponent();
