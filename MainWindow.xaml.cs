@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -73,6 +74,40 @@ namespace gerador_carta
                         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                         TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
                     };
+                    var visualizar = new Button { Content = "Detalhes", Padding = new Thickness(10, 5, 10, 5) };
+                    visualizar.Click += async (_, _) =>
+                    {
+                        var campos = modelo.Placeholders.Count == 0
+                            ? "Nenhum placeholder {{CAMPO}} foi identificado no documento."
+                            : string.Join(Environment.NewLine, modelo.Placeholders.Select(p => "• " + p));
+                        var detalhesModelo = new StackPanel
+                        {
+                            Spacing = 8,
+                            Children =
+                            {
+                                new TextBlock { Text = $"Nome: {modelo.Nome}", TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap },
+                                new TextBlock { Text = $"Origem: {modelo.Origem}" },
+                                new TextBlock { Text = $"Categoria: {modelo.Categoria}" },
+                                new TextBlock { Text = $"Versão: {modelo.Versao}" },
+                                new TextBlock { Text = $"Situação: {(modelo.Ativo ? "Ativo" : "Inativo")}" },
+                                new TextBlock { Text = "Placeholders identificados:", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) },
+                                new TextBlock { Text = campos, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas") }
+                            }
+                        };
+                        var detalhesDialog = new ContentDialog
+                        {
+                            Title = "Detalhes do modelo",
+                            Content = detalhesModelo,
+                            CloseButtonText = "Fechar",
+                            Background = Brush(255, 255, 255),
+                            Foreground = CorTexto,
+                            BorderBrush = CorBorda,
+                            RequestedTheme = ElementTheme.Light,
+                            XamlRoot = Content.XamlRoot
+                        };
+                        await detalhesDialog.ShowAsync();
+                    };
+
                     var editar = new Button { Content = "Renomear", Padding = new Thickness(10, 5, 10, 5) };
                     editar.Click += async (_, _) =>
                     {
@@ -153,7 +188,7 @@ namespace gerador_carta
                         }
                     };
 
-                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { editar, excluir } };
+                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { visualizar, editar, excluir } };
                     var textos = new StackPanel { Spacing = 3, Children = { nomeModelo, detalhes } };
                     var linha = new Grid { Margin = new Thickness(0, 4, 0, 4) };
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -533,6 +568,7 @@ public sealed class ModeloCarta
     public int Versao { get; set; } = 1;
     public bool Ativo { get; set; } = true;
     public DateTime DataImportacao { get; set; } = DateTime.Now;
+    public List<string> Placeholders { get; set; } = new();
 }
 
 public sealed class ModeloCartaService
@@ -554,6 +590,7 @@ public sealed class ModeloCartaService
     public async Task AdicionarAsync(StorageFile origemArquivo, string nome, string origem, string categoria)
     {
         var modelos = await CarregarAsync();
+        var placeholders = await ExtrairPlaceholdersAsync(origemArquivo);
         string id = Guid.NewGuid().ToString("N");
         string pastaRelativa = Path.Combine("Modelos", origem, categoria);
         string pastaDestino = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, pastaRelativa);
@@ -571,7 +608,8 @@ public sealed class ModeloCartaService
             Origem = origem,
             Categoria = categoria,
             Arquivo = Path.Combine(pastaRelativa, nomeArquivo),
-            DataImportacao = DateTime.Now
+            DataImportacao = DateTime.Now,
+            Placeholders = placeholders
         });
         try
         {
@@ -582,6 +620,41 @@ public sealed class ModeloCartaService
             File.Delete(destino);
             throw;
         }
+    }
+
+    private static async Task<List<string>> ExtrairPlaceholdersAsync(StorageFile arquivo)
+    {
+        using var stream = await arquivo.OpenStreamForReadAsync();
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
+
+        if (archive.GetEntry("word/document.xml") is null)
+            throw new InvalidDataException("O arquivo selecionado não parece ser um DOCX válido: documento principal não encontrado.");
+
+        XNamespace wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        var encontrados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in archive.Entries.Where(e =>
+            e.FullName.StartsWith("word/", StringComparison.OrdinalIgnoreCase) &&
+            e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var xmlStream = entry.Open();
+            XDocument documento;
+            try { documento = XDocument.Load(xmlStream); }
+            catch { continue; }
+
+            foreach (var paragrafo in documento.Descendants(wordNs + "p"))
+            {
+                string texto = string.Concat(paragrafo.Descendants(wordNs + "t").Select(t => t.Value));
+                foreach (Match match in Regex.Matches(texto, @"\{\{\s*([^{}]+?)\s*\}\}"))
+                {
+                    string nome = match.Groups[1].Value.Trim();
+                    if (!string.IsNullOrWhiteSpace(nome))
+                        encontrados.Add(nome);
+                }
+            }
+        }
+
+        return encontrados.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public async Task AtualizarNomeAsync(string id, string novoNome)
