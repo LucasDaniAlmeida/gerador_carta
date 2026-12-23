@@ -86,8 +86,10 @@ namespace gerador_carta
                         var campos = ativo.Placeholders.Count == 0
                             ? "Nenhum placeholder identificado."
                             : string.Join(Environment.NewLine, ativo.Placeholders.Select(p => "• " + p));
+                        dialog.Hide();
                         await MostrarAvisoAsync("Detalhes do modelo",
                             $"Nome: {ativo.Nome}\nOrigem: {ativo.Origem}\nCategoria: {ativo.Categoria}\nVersão ativa: v{ativo.Versao}\n\nPlaceholders da versão ativa:\n{campos}");
+                        await dialog.ShowAsync();
                     };
 
                     var renomear = new Button { Content = "Renomear", Padding = new Thickness(9, 5, 9, 5) };
@@ -128,7 +130,11 @@ namespace gerador_carta
                             await AtualizarListaAsync();
                             await dialog.ShowAsync();
                         }
-                        catch (Exception ex) { await MostrarAvisoAsync("Erro ao renomear", ex.Message); }
+                        catch (Exception ex)
+                        {
+                            await MostrarAvisoAsync("Erro ao renomear", ex.Message);
+                        }
+                        await dialog.ShowAsync();
                     };
 
                     var versoes = new Button { Content = $"Versões ({grupo.Count})", Padding = new Thickness(9, 5, 9, 5) };
@@ -156,7 +162,11 @@ namespace gerador_carta
                                         await AtualizarListaAsync();
                                         await dialog.ShowAsync();
                                     }
-                                    catch (Exception ex) { await MostrarAvisoAsync("Erro ao ativar versão", ex.Message); }
+                                    catch (Exception ex)
+                                    {
+                                        await MostrarAvisoAsync("Erro ao ativar versão", ex.Message);
+                                    }
+                                    await dialog.ShowAsync();
                                 };
                                 linhaVersao.Children.Add(ativar);
                             }
@@ -248,7 +258,10 @@ namespace gerador_carta
                     RequestedTheme = ElementTheme.Light,
                     XamlRoot = Content.XamlRoot
                 };
-                if (await escolher.ShowAsync() != ContentDialogResult.Primary || selecao.SelectedItem is not ModeloCarta modeloSelecionado)
+                dialog.Hide();
+                var resultadoEscolha = await escolher.ShowAsync();
+                await dialog.ShowAsync();
+                if (resultadoEscolha != ContentDialogResult.Primary || selecao.SelectedItem is not ModeloCarta modeloSelecionado)
                     return;
 
                 var pickerVersao = new FileOpenPicker();
@@ -334,7 +347,10 @@ namespace gerador_carta
                         args.Cancel = true;
                     }
                 };
-                if (await cadastro.ShowAsync() != ContentDialogResult.Primary) return;
+                dialog.Hide();
+                var resultadoCadastro = await cadastro.ShowAsync();
+                await dialog.ShowAsync();
+                if (resultadoCadastro != ContentDialogResult.Primary) return;
 
                 try
                 {
