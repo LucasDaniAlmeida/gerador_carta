@@ -47,7 +47,7 @@ namespace gerador_carta
                 lista.ItemsSource = null;
                 lista.ItemsSource = modelos.Select(m => new TextBlock
                 {
-                    Text = $"{m.Nome}\\n{m.Origem} • {m.Categoria} • v{m.Versao}",
+                    Text = $"{m.Nome}\n{m.Origem} • {m.Categoria} • v{m.Versao}",
                     TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
                     Foreground = CorTexto,
                     Margin = new Thickness(8, 5, 8, 5)
