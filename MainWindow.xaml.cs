@@ -141,6 +141,8 @@ namespace gerador_carta
                     versoes.Click += async (_, _) =>
                     {
                         var painel = new StackPanel { Spacing = 10 };
+                        ContentDialog? janela = null;
+                        string? erroVersao = null;
                         foreach (var versao in grupo.OrderByDescending(v => v.Versao))
                         {
                             var linhaVersao = new StackPanel { Spacing = 4 };
@@ -156,23 +158,21 @@ namespace gerador_carta
                                 {
                                     try
                                     {
-                                        dialog.Hide();
                                         await _modeloService.AtivarVersaoAsync(versao.Id);
                                         foreach (var v in grupo) v.Ativo = v.Id == versao.Id;
                                         await AtualizarListaAsync();
-                                        await dialog.ShowAsync();
                                     }
                                     catch (Exception ex)
                                     {
-                                        await MostrarAvisoAsync("Erro ao ativar versão", ex.Message);
+                                        erroVersao = ex.Message;
                                     }
-                                    await dialog.ShowAsync();
+                                    janela?.Hide();
                                 };
                                 linhaVersao.Children.Add(ativar);
                             }
                             painel.Children.Add(linhaVersao);
                         }
-                        var janela = new ContentDialog
+                        janela = new ContentDialog
                         {
                             Title = $"Versões — {ativo.Nome}",
                             Content = painel,
@@ -186,6 +186,8 @@ namespace gerador_carta
                         dialog.Hide();
                         await janela.ShowAsync();
                         await dialog.ShowAsync();
+                        if (!string.IsNullOrWhiteSpace(erroVersao))
+                            await MostrarAvisoAsync("Erro ao ativar versão", erroVersao);
                     };
 
                     var acoes = new StackPanel
