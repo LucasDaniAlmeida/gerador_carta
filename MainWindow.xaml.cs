@@ -180,6 +180,8 @@ namespace gerador_carta
                             Background = Brush(255, 255, 255),
                             Foreground = CorTexto,
                             BorderBrush = CorBorda,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7),
                             RequestedTheme = ElementTheme.Light,
                             XamlRoot = Content.XamlRoot
                         };
@@ -424,7 +426,10 @@ namespace gerador_carta
                     FontSize = 14,
                     Background = Brush(255, 255, 255),
                     Foreground = CorTexto,
-                    BorderBrush = CorBorda
+                    BorderBrush = CorBorda,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7),
+                    Padding = new Thickness(10, 7, 10, 7)
                 };
                 var origem = new ComboBox
                 {
@@ -434,7 +439,9 @@ namespace gerador_carta
                     MinWidth = 440,
                     Background = Brush(255, 255, 255),
                     Foreground = CorTexto,
-                    BorderBrush = CorBorda
+                    BorderBrush = CorBorda,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7)
                 };
                 var categoria = new ComboBox
                 {
@@ -453,9 +460,16 @@ namespace gerador_carta
                         : new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" };
                     categoria.SelectedIndex = 0;
                 };
+                var estiloCadastro = new Style(typeof(Button));
+                estiloCadastro.Setters.Add(new Setter(Button.BackgroundProperty, CorCiano));
+                estiloCadastro.Setters.Add(new Setter(Button.ForegroundProperty, Brush(255, 255, 255)));
+                estiloCadastro.Setters.Add(new Setter(Button.BorderBrushProperty, CorCiano));
+                estiloCadastro.Setters.Add(new Setter(Button.CornerRadiusProperty, new CornerRadius(7)));
                 var cadastro = new ContentDialog
                 {
                     Title = "Novo modelo",
+                    MaxWidth = 620,
+                    PrimaryButtonStyle = estiloCadastro,
                     Content = new StackPanel
                     {
                         Spacing = 16,
