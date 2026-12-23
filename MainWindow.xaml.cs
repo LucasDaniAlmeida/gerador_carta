@@ -154,6 +154,27 @@ namespace gerador_carta
                         }
                     };
 
+                    if (!modelo.Ativo)
+                    {
+                        var ativar = new Button { Content = "Ativar", Padding = new Thickness(10, 5, 10, 5) };
+                        ativar.Click += async (_, _) =>
+                        {
+                            try
+                            {
+                                await _modeloService.AtivarVersaoAsync(modelo.Id);
+                                foreach (var versao in modelos.Where(m => m.GrupoId == modelo.GrupoId))
+                                    versao.Ativo = versao.Id == modelo.Id;
+                                await AtualizarListaAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                await MostrarAvisoAsync("Não foi possível ativar a versão", ex.Message);
+                            }
+                        };
+                        // A versão pode ser ativada sem alterar ou remover as demais.
+                        var acoesVersao = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ativar } };
+                    }
+
                     var excluir = new Button
                     {
                         Content = "Excluir",
@@ -188,7 +209,29 @@ namespace gerador_carta
                         }
                     };
 
-                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { visualizar, editar, excluir } };
+                    var botoes = new List<UIElement> { visualizar, editar };
+                    if (!modelo.Ativo)
+                    {
+                        var ativar = new Button { Content = "Ativar", Padding = new Thickness(10, 5, 10, 5) };
+                        ativar.Click += async (_, _) =>
+                        {
+                            try
+                            {
+                                await _modeloService.AtivarVersaoAsync(modelo.Id);
+                                foreach (var versao in modelos.Where(m => m.GrupoId == modelo.GrupoId))
+                                    versao.Ativo = versao.Id == modelo.Id;
+                                await AtualizarListaAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                await MostrarAvisoAsync("Não foi possível ativar a versão", ex.Message);
+                            }
+                        };
+                        botoes.Add(ativar);
+                    }
+                    botoes.Add(excluir);
+                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    foreach (var botao in botoes) acoes.Children.Add(botao);
                     var textos = new StackPanel { Spacing = 3, Children = { nomeModelo, detalhes } };
                     var linha = new Grid { Margin = new Thickness(0, 4, 0, 4) };
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -213,6 +256,66 @@ namespace gerador_carta
                 CornerRadius = new CornerRadius(7),
                 HorizontalAlignment = HorizontalAlignment.Left
             };
+            var novaVersao = new Button
+            {
+                Content = "Importar nova versão",
+                Padding = new Thickness(14, 9, 14, 9),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            novaVersao.Click += async (_, _) =>
+            {
+                var modelosAtivos = modelos.Where(m => m.Ativo).ToList();
+                if (modelosAtivos.Count == 0)
+                {
+                    await MostrarAvisoAsync("Nenhum modelo disponível", "Cadastre um modelo antes de importar uma nova versão.");
+                    return;
+                }
+
+                var selecao = new ComboBox
+                {
+                    Header = "Modelo que receberá a nova versão",
+                    ItemsSource = modelosAtivos,
+                    DisplayMemberPath = "Nome",
+                    SelectedIndex = 0,
+                    MinWidth = 420,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda
+                };
+                var escolher = new ContentDialog
+                {
+                    Title = "Selecionar modelo",
+                    Content = selecao,
+                    PrimaryButtonText = "Continuar",
+                    CloseButtonText = "Cancelar",
+                    DefaultButton = ContentDialogButton.Primary,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda,
+                    RequestedTheme = ElementTheme.Light,
+                    XamlRoot = Content.XamlRoot
+                };
+                if (await escolher.ShowAsync() != ContentDialogResult.Primary || selecao.SelectedItem is not ModeloCarta modeloSelecionado)
+                    return;
+
+                var pickerVersao = new FileOpenPicker();
+                pickerVersao.FileTypeFilter.Add(".docx");
+                InitializeWithWindow.Initialize(pickerVersao, WindowNative.GetWindowHandle(this));
+                StorageFile? arquivoVersao = await pickerVersao.PickSingleFileAsync();
+                if (arquivoVersao is null) return;
+
+                try
+                {
+                    await _modeloService.AdicionarVersaoAsync(arquivoVersao, modeloSelecionado.GrupoId);
+                    modelos = await _modeloService.CarregarAsync();
+                    await AtualizarListaAsync();
+                }
+                catch (Exception ex)
+                {
+                    await MostrarAvisoAsync("Não foi possível importar a nova versão", ex.Message);
+                }
+            };
+
             adicionar.Click += async (_, _) =>
             {
                 var picker = new FileOpenPicker();
@@ -296,6 +399,7 @@ namespace gerador_carta
             {
                 new TextBlock { Text = "Importe um DOCX e defina o nome que será apresentado na seleção de cartas. Os arquivos e cadastros ficam neste computador.", TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Foreground = CorTextoSecundario, MaxWidth = 540 },
                 adicionar,
+                novaVersao,
                 lista
             }};
             dialog.Content = conteudo;
@@ -561,6 +665,7 @@ namespace gerador_carta
 public sealed class ModeloCarta
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string GrupoId { get; set; } = "";
     public string Nome { get; set; } = "";
     public string Origem { get; set; } = "Caderno";
     public string Categoria { get; set; } = "Improcedência";
@@ -584,7 +689,19 @@ public sealed class ModeloCartaService
         Directory.CreateDirectory(_pastaModelos);
         if (!File.Exists(ArquivoJson)) return new List<ModeloCarta>();
         await using var stream = File.OpenRead(ArquivoJson);
-        return await JsonSerializer.DeserializeAsync<List<ModeloCarta>>(stream, JsonOptions) ?? new List<ModeloCarta>();
+        var modelos = await JsonSerializer.DeserializeAsync<List<ModeloCarta>>(stream, JsonOptions) ?? new List<ModeloCarta>();
+        bool precisaSalvar = false;
+        foreach (var modelo in modelos)
+        {
+            if (string.IsNullOrWhiteSpace(modelo.GrupoId))
+            {
+                modelo.GrupoId = modelo.Id;
+                precisaSalvar = true;
+            }
+        }
+        if (precisaSalvar)
+            await SalvarAsync(modelos);
+        return modelos;
     }
 
     public async Task AdicionarAsync(StorageFile origemArquivo, string nome, string origem, string categoria)
@@ -604,6 +721,7 @@ public sealed class ModeloCartaService
         modelos.Add(new ModeloCarta
         {
             Id = id,
+            GrupoId = id,
             Nome = nome,
             Origem = origem,
             Categoria = categoria,
@@ -655,6 +773,66 @@ public sealed class ModeloCartaService
         }
 
         return encontrados.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task AdicionarVersaoAsync(StorageFile arquivo, string grupoId)
+    {
+        var modelos = await CarregarAsync();
+        var grupo = modelos.Where(m => m.GrupoId == grupoId).ToList();
+        if (grupo.Count == 0)
+            throw new InvalidOperationException("O modelo selecionado não foi encontrado.");
+
+        var modeloBase = grupo.OrderByDescending(m => m.Versao).First();
+        var placeholders = await ExtrairPlaceholdersAsync(arquivo);
+        string id = Guid.NewGuid().ToString("N");
+        string pastaRelativa = Path.Combine("Modelos", modeloBase.Origem, modeloBase.Categoria);
+        string pastaDestino = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, pastaRelativa);
+        Directory.CreateDirectory(pastaDestino);
+        string nomeArquivo = $"{id}.docx";
+        string destino = Path.Combine(pastaDestino, nomeArquivo);
+
+        using (var input = await arquivo.OpenStreamForReadAsync())
+        using (var output = new FileStream(destino, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await input.CopyToAsync(output);
+
+        foreach (var versao in grupo)
+            versao.Ativo = false;
+
+        modelos.Add(new ModeloCarta
+        {
+            Id = id,
+            GrupoId = grupoId,
+            Nome = modeloBase.Nome,
+            Origem = modeloBase.Origem,
+            Categoria = modeloBase.Categoria,
+            Arquivo = Path.Combine(pastaRelativa, nomeArquivo),
+            Versao = grupo.Max(m => m.Versao) + 1,
+            Ativo = true,
+            DataImportacao = DateTime.Now,
+            Placeholders = placeholders
+        });
+
+        try
+        {
+            await SalvarAsync(modelos);
+        }
+        catch
+        {
+            File.Delete(destino);
+            throw;
+        }
+    }
+
+    public async Task AtivarVersaoAsync(string id)
+    {
+        var modelos = await CarregarAsync();
+        var selecionada = modelos.FirstOrDefault(m => m.Id == id)
+            ?? throw new InvalidOperationException("A versão selecionada não foi encontrada.");
+
+        foreach (var versao in modelos.Where(m => m.GrupoId == selecionada.GrupoId))
+            versao.Ativo = versao.Id == selecionada.Id;
+
+        await SalvarAsync(modelos);
     }
 
     public async Task AtualizarNomeAsync(string id, string novoNome)
