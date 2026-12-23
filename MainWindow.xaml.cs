@@ -155,7 +155,7 @@ namespace gerador_carta
 
                     var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { editar, excluir } };
                     var textos = new StackPanel { Spacing = 3, Children = { nomeModelo, detalhes } };
-                    var linha = new Grid { Padding = new Thickness(10, 8, 10, 8) };
+                    var linha = new Grid { Margin = new Thickness(0, 4, 0, 4) };
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     Grid.SetColumn(textos, 0);
