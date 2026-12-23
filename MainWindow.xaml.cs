@@ -3,8 +3,10 @@ using System.IO.Compression;
 using System.Xml.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.UI;
 using WinRT.Interop;
 
 namespace gerador_carta
@@ -12,6 +14,17 @@ namespace gerador_carta
     public sealed partial class MainWindow : Window
     {
         private readonly ObservableCollection<RegistroEntrada> _registros = new();
+
+        // Paleta oficial do tema claro do Gerador de Cartas.
+        private static SolidColorBrush Brush(byte r, byte g, byte b) =>
+            new(Color.FromArgb(255, r, g, b));
+
+        private static readonly SolidColorBrush CorTexto = Brush(23, 47, 54);       // #172F36
+        private static readonly SolidColorBrush CorTextoSecundario = Brush(71, 102, 111); // #47666F
+        private static readonly SolidColorBrush CorCiano = Brush(0, 160, 194);       // #00A0C2
+        private static readonly SolidColorBrush CorFundoSuave = Brush(237, 243, 245); // #EDF3F5
+        private static readonly SolidColorBrush CorBorda = Brush(217, 225, 228);      // #D9E1E4
+        private static readonly SolidColorBrush CorLaranja = Brush(243, 112, 33);     // #F37021
 
         public MainWindow()
         {
@@ -31,7 +44,10 @@ namespace gerador_carta
                 Header = "Tipo de identificador",
                 ItemsSource = new[] { "OS", "OBRA" },
                 SelectedIndex = 0,
-                MinWidth = 320
+                MinWidth = 320,
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda
             };
 
             var identificadores = new TextBox
@@ -42,16 +58,23 @@ namespace gerador_carta
                 TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
                 Height = 150,
                 MinWidth = 420,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda
             };
+            ScrollViewer.SetVerticalScrollBarVisibility(identificadores, ScrollBarVisibility.Auto);
 
             var importar = new Button
             {
                 Content = "Importar planilha Excel (.xlsx)",
-                HorizontalAlignment = HorizontalAlignment.Left
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Background = Brush(226, 244, 247),
+                Foreground = Brush(0, 127, 155),
+                BorderBrush = Brush(190, 225, 231),
+                Padding = new Thickness(14, 9, 14, 9),
+                CornerRadius = new CornerRadius(7)
             };
 
-            string? arquivoImportado = null;
             importar.Click += async (_, _) =>
             {
                 var picker = new FileOpenPicker();
@@ -71,7 +94,6 @@ namespace gerador_carta
                     }
 
                     identificadores.Text = string.Join(Environment.NewLine, valores);
-                    arquivoImportado = file.Name;
                 }
                 catch (Exception ex)
                 {
@@ -79,22 +101,26 @@ namespace gerador_carta
                 }
             };
 
+            var instrucao = new TextBlock
+            {
+                Text = "Informe os números manualmente ou carregue uma planilha. Você pode adicionar vários registros de uma vez.",
+                TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                MaxWidth = 440,
+                Foreground = CorTextoSecundario,
+                FontSize = 13
+            };
+
             var conteudo = new StackPanel
             {
-                Spacing = 12,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = "Informe os números manualmente ou carregue uma planilha. Você pode adicionar vários registros de uma vez.",
-                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-                        MaxWidth = 440
-                    },
-                    tipoRegistro,
-                    identificadores,
-                    importar
-                }
+                Spacing = 14,
+                Children = { instrucao, tipoRegistro, identificadores, importar }
             };
+
+            var estiloBotaoPrimario = new Style(typeof(Button));
+            estiloBotaoPrimario.Setters.Add(new Setter(Button.BackgroundProperty, CorCiano));
+            estiloBotaoPrimario.Setters.Add(new Setter(Button.ForegroundProperty, Brush(255, 255, 255)));
+            estiloBotaoPrimario.Setters.Add(new Setter(Button.BorderBrushProperty, CorCiano));
+            estiloBotaoPrimario.Setters.Add(new Setter(Button.CornerRadiusProperty, new CornerRadius(7)));
 
             var dialog = new ContentDialog
             {
@@ -103,6 +129,11 @@ namespace gerador_carta
                 PrimaryButtonText = "Adicionar à lista",
                 CloseButtonText = "Cancelar",
                 DefaultButton = ContentDialogButton.Primary,
+                PrimaryButtonStyle = estiloBotaoPrimario,
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda,
+                RequestedTheme = ElementTheme.Light,
                 XamlRoot = Content.XamlRoot
             };
 
@@ -132,7 +163,7 @@ namespace gerador_carta
         private static List<string> SepararIdentificadores(string texto)
         {
             return texto
-                .Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Split(new[] { '\\r', '\\n', ',', ';', '\\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -230,8 +261,17 @@ namespace gerador_carta
             var dialog = new ContentDialog
             {
                 Title = titulo,
-                Content = mensagem,
+                Content = new TextBlock
+                {
+                    Text = mensagem,
+                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                    Foreground = CorTextoSecundario
+                },
                 CloseButtonText = "Fechar",
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda,
+                RequestedTheme = ElementTheme.Light,
                 XamlRoot = Content.XamlRoot
             };
             await dialog.ShowAsync();
