@@ -249,7 +249,7 @@ namespace gerador_carta
                 {
                     await _modeloService.AdicionarAsync(arquivo, nome.Text.Trim(), origem.SelectedItem?.ToString() ?? "Caderno", categoria.SelectedItem?.ToString() ?? "Improcedência");
                     modelos = await _modeloService.CarregarAsync();
-                    AtualizarLista();
+                    await AtualizarListaAsync();
                 }
                 catch (Exception ex)
                 {
