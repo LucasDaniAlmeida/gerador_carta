@@ -122,9 +122,11 @@ namespace gerador_carta
                         if (await edicao.ShowAsync() != ContentDialogResult.Primary) return;
                         try
                         {
+                            dialog.Hide();
                             await _modeloService.AtualizarNomeAsync(ativo.GrupoId, campo.Text.Trim());
                             foreach (var v in grupo) v.Nome = campo.Text.Trim();
                             await AtualizarListaAsync();
+                            await dialog.ShowAsync();
                         }
                         catch (Exception ex) { await MostrarAvisoAsync("Erro ao renomear", ex.Message); }
                     };
@@ -148,9 +150,11 @@ namespace gerador_carta
                                 {
                                     try
                                     {
+                                        dialog.Hide();
                                         await _modeloService.AtivarVersaoAsync(versao.Id);
                                         foreach (var v in grupo) v.Ativo = v.Id == versao.Id;
                                         await AtualizarListaAsync();
+                                        await dialog.ShowAsync();
                                     }
                                     catch (Exception ex) { await MostrarAvisoAsync("Erro ao ativar versão", ex.Message); }
                                 };
@@ -169,7 +173,9 @@ namespace gerador_carta
                             RequestedTheme = ElementTheme.Light,
                             XamlRoot = Content.XamlRoot
                         };
+                        dialog.Hide();
                         await janela.ShowAsync();
+                        await dialog.ShowAsync();
                     };
 
                     var acoes = new StackPanel
@@ -790,9 +796,13 @@ public sealed class ModeloCartaService
             throw new ArgumentException("O nome do modelo não pode ficar vazio.", nameof(novoNome));
 
         var modelos = await CarregarAsync();
-        var modelo = modelos.FirstOrDefault(m => m.Id == id)
-            ?? throw new InvalidOperationException("O modelo não foi encontrado.");
-        modelo.Nome = novoNome.Trim();
+        var grupo = modelos.Where(m => m.GrupoId == id).ToList();
+        if (grupo.Count == 0)
+            throw new InvalidOperationException("O modelo não foi encontrado.");
+
+        foreach (var versao in grupo)
+            versao.Nome = novoNome.Trim();
+
         await SalvarAsync(modelos);
     }
 
