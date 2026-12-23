@@ -121,18 +121,20 @@ namespace gerador_carta
                         {
                             if (string.IsNullOrWhiteSpace(campo.Text)) args.Cancel = true;
                         };
-                        if (await edicao.ShowAsync() != ContentDialogResult.Primary) return;
-                        try
+                        dialog.Hide();
+                        var resultadoEdicao = await edicao.ShowAsync();
+                        if (resultadoEdicao == ContentDialogResult.Primary)
                         {
-                            dialog.Hide();
-                            await _modeloService.AtualizarNomeAsync(ativo.GrupoId, campo.Text.Trim());
-                            foreach (var v in grupo) v.Nome = campo.Text.Trim();
-                            await AtualizarListaAsync();
-                        }
-                        catch (Exception ex)
-                        {
-                            dialog.Hide();
-                            await MostrarAvisoAsync("Erro ao renomear", ex.Message);
+                            try
+                            {
+                                await _modeloService.AtualizarNomeAsync(ativo.GrupoId, campo.Text.Trim());
+                                modelos = await _modeloService.CarregarAsync();
+                                await AtualizarListaAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                await MostrarAvisoAsync("Erro ao renomear", ex.Message);
+                            }
                         }
                         await dialog.ShowAsync();
                     };
