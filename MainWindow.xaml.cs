@@ -57,64 +57,46 @@ namespace gerador_carta
             async Task AtualizarListaAsync()
             {
                 var itens = new List<UIElement>();
-                foreach (var modelo in modelos)
+                var grupos = modelos
+                    .GroupBy(m => m.GrupoId)
+                    .Select(g => g.OrderByDescending(m => m.Versao).ToList())
+                    .OrderBy(g => g[0].Nome, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (var grupo in grupos)
                 {
-                    var detalhes = new TextBlock
+                    var ativo = grupo.FirstOrDefault(m => m.Ativo) ?? grupo[0];
+                    var nome = new TextBlock
                     {
-                        Text = $"{modelo.Origem} • {modelo.Categoria} • v{modelo.Versao} • {(modelo.Ativo ? "Ativo" : "Inativo")}",
-                        Foreground = CorTextoSecundario,
-                        FontSize = 12,
-                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
-                    };
-                    var nomeModelo = new TextBlock
-                    {
-                        Text = modelo.Nome,
+                        Text = ativo.Nome,
                         Foreground = CorTexto,
                         FontSize = 14,
-                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
+                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
                     };
-                    var visualizar = new Button { Content = "Detalhes", Padding = new Thickness(10, 5, 10, 5) };
-                    visualizar.Click += async (_, _) =>
+                    var resumo = new TextBlock
                     {
-                        var campos = modelo.Placeholders.Count == 0
-                            ? "Nenhum placeholder {{CAMPO}} foi identificado no documento."
-                            : string.Join(Environment.NewLine, modelo.Placeholders.Select(p => "• " + p));
-                        var detalhesModelo = new StackPanel
-                        {
-                            Spacing = 8,
-                            Children =
-                            {
-                                new TextBlock { Text = $"Nome: {modelo.Nome}", TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap },
-                                new TextBlock { Text = $"Origem: {modelo.Origem}" },
-                                new TextBlock { Text = $"Categoria: {modelo.Categoria}" },
-                                new TextBlock { Text = $"Versão: {modelo.Versao}" },
-                                new TextBlock { Text = $"Situação: {(modelo.Ativo ? "Ativo" : "Inativo")}" },
-                                new TextBlock { Text = "Placeholders identificados:", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) },
-                                new TextBlock { Text = campos, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas") }
-                            }
-                        };
-                        var detalhesDialog = new ContentDialog
-                        {
-                            Title = "Detalhes do modelo",
-                            Content = detalhesModelo,
-                            CloseButtonText = "Fechar",
-                            Background = Brush(255, 255, 255),
-                            Foreground = CorTexto,
-                            BorderBrush = CorBorda,
-                            RequestedTheme = ElementTheme.Light,
-                            XamlRoot = Content.XamlRoot
-                        };
-                        await detalhesDialog.ShowAsync();
+                        Text = $"{ativo.Origem} • {ativo.Categoria} • {grupo.Count} versão(ões) • ativa: v{ativo.Versao}",
+                        Foreground = CorTextoSecundario,
+                        FontSize = 12
                     };
 
-                    var editar = new Button { Content = "Renomear", Padding = new Thickness(10, 5, 10, 5) };
-                    editar.Click += async (_, _) =>
+                    var detalhes = new Button { Content = "Detalhes", Padding = new Thickness(9, 5, 9, 5) };
+                    detalhes.Click += async (_, _) =>
                     {
-                        var campoNome = new TextBox
+                        var campos = ativo.Placeholders.Count == 0
+                            ? "Nenhum placeholder identificado."
+                            : string.Join(Environment.NewLine, ativo.Placeholders.Select(p => "• " + p));
+                        await MostrarAvisoAsync("Detalhes do modelo",
+                            $"Nome: {ativo.Nome}\nOrigem: {ativo.Origem}\nCategoria: {ativo.Categoria}\nVersão ativa: v{ativo.Versao}\n\nPlaceholders da versão ativa:\n{campos}");
+                    };
+
+                    var renomear = new Button { Content = "Renomear", Padding = new Thickness(9, 5, 9, 5) };
+                    renomear.Click += async (_, _) =>
+                    {
+                        var campo = new TextBox
                         {
                             Header = "Nome de exibição",
-                            Text = modelo.Nome,
+                            Text = ativo.Nome,
                             MinWidth = 360,
                             Background = Brush(255, 255, 255),
                             Foreground = CorTexto,
@@ -123,7 +105,7 @@ namespace gerador_carta
                         var edicao = new ContentDialog
                         {
                             Title = "Renomear modelo",
-                            Content = campoNome,
+                            Content = campo,
                             PrimaryButtonText = "Salvar",
                             CloseButtonText = "Cancelar",
                             DefaultButton = ContentDialogButton.Primary,
@@ -135,84 +117,69 @@ namespace gerador_carta
                         };
                         edicao.PrimaryButtonClick += (_, args) =>
                         {
-                            if (string.IsNullOrWhiteSpace(campoNome.Text))
-                            {
-                                campoNome.Header = "Nome de exibição — obrigatório";
-                                args.Cancel = true;
-                            }
+                            if (string.IsNullOrWhiteSpace(campo.Text)) args.Cancel = true;
                         };
                         if (await edicao.ShowAsync() != ContentDialogResult.Primary) return;
                         try
                         {
-                            await _modeloService.AtualizarNomeAsync(modelo.Id, campoNome.Text.Trim());
-                            modelo.Nome = campoNome.Text.Trim();
+                            await _modeloService.AtualizarNomeAsync(ativo.GrupoId, campo.Text.Trim());
+                            foreach (var v in grupo) v.Nome = campo.Text.Trim();
                             await AtualizarListaAsync();
                         }
-                        catch (Exception ex)
-                        {
-                            await MostrarAvisoAsync("Não foi possível renomear o modelo", ex.Message);
-                        }
+                        catch (Exception ex) { await MostrarAvisoAsync("Erro ao renomear", ex.Message); }
                     };
 
-                    var excluir = new Button
+                    var versoes = new Button { Content = $"Versões ({grupo.Count})", Padding = new Thickness(9, 5, 9, 5) };
+                    versoes.Click += async (_, _) =>
                     {
-                        Content = "Excluir",
-                        Padding = new Thickness(10, 5, 10, 5),
-                        Foreground = Brush(180, 45, 45)
-                    };
-                    excluir.Click += async (_, _) =>
-                    {
-                        var confirmacao = new ContentDialog
+                        var painel = new StackPanel { Spacing = 10 };
+                        foreach (var versao in grupo.OrderByDescending(v => v.Versao))
                         {
-                            Title = "Excluir modelo?",
-                            Content = $"O cadastro “{modelo.Nome}” e o arquivo DOCX correspondente serão excluídos deste computador.",
-                            PrimaryButtonText = "Excluir",
-                            CloseButtonText = "Cancelar",
-                            DefaultButton = ContentDialogButton.Close,
+                            var linhaVersao = new StackPanel { Spacing = 4 };
+                            linhaVersao.Children.Add(new TextBlock
+                            {
+                                Text = $"Versão {versao.Versao} • {(versao.Ativo ? "Ativa" : "Inativa")} • {versao.DataImportacao:g}",
+                                Foreground = CorTexto
+                            });
+                            if (!versao.Ativo)
+                            {
+                                var ativar = new Button { Content = "Ativar esta versão", Padding = new Thickness(9, 5, 9, 5) };
+                                ativar.Click += async (_, _) =>
+                                {
+                                    try
+                                    {
+                                        await _modeloService.AtivarVersaoAsync(versao.Id);
+                                        foreach (var v in grupo) v.Ativo = v.Id == versao.Id;
+                                        await AtualizarListaAsync();
+                                    }
+                                    catch (Exception ex) { await MostrarAvisoAsync("Erro ao ativar versão", ex.Message); }
+                                };
+                                linhaVersao.Children.Add(ativar);
+                            }
+                            painel.Children.Add(linhaVersao);
+                        }
+                        var janela = new ContentDialog
+                        {
+                            Title = $"Versões — {ativo.Nome}",
+                            Content = painel,
+                            CloseButtonText = "Fechar",
                             Background = Brush(255, 255, 255),
                             Foreground = CorTexto,
                             BorderBrush = CorBorda,
                             RequestedTheme = ElementTheme.Light,
                             XamlRoot = Content.XamlRoot
                         };
-                        if (await confirmacao.ShowAsync() != ContentDialogResult.Primary) return;
-                        try
-                        {
-                            await _modeloService.ExcluirAsync(modelo.Id);
-                            modelos.Remove(modelo);
-                            await AtualizarListaAsync();
-                        }
-                        catch (Exception ex)
-                        {
-                            await MostrarAvisoAsync("Não foi possível excluir o modelo", ex.Message);
-                        }
+                        await janela.ShowAsync();
                     };
 
-                    var botoes = new List<UIElement> { visualizar, editar };
-                    if (!modelo.Ativo)
+                    var acoes = new StackPanel
                     {
-                        var ativar = new Button { Content = "Ativar", Padding = new Thickness(10, 5, 10, 5) };
-                        ativar.Click += async (_, _) =>
-                        {
-                            try
-                            {
-                                await _modeloService.AtivarVersaoAsync(modelo.Id);
-                                foreach (var versao in modelos.Where(m => m.GrupoId == modelo.GrupoId))
-                                    versao.Ativo = versao.Id == modelo.Id;
-                                await AtualizarListaAsync();
-                            }
-                            catch (Exception ex)
-                            {
-                                await MostrarAvisoAsync("Não foi possível ativar a versão", ex.Message);
-                            }
-                        };
-                        botoes.Add(ativar);
-                    }
-                    botoes.Add(excluir);
-                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                    foreach (var botao in botoes) acoes.Children.Add(botao);
-                    var textos = new StackPanel { Spacing = 3, Children = { nomeModelo, detalhes } };
-                    var linha = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 7,
+                        Children = { detalhes, versoes, renomear }
+                    };
+                    var textos = new StackPanel { Spacing = 3, Children = { nome, resumo } };
+                    var linha = new Grid { Margin = new Thickness(0, 5, 0, 5) };
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     Grid.SetColumn(textos, 0);
@@ -221,8 +188,9 @@ namespace gerador_carta
                     linha.Children.Add(acoes);
                     itens.Add(linha);
                 }
+
                 lista.ItemsSource = itens;
-                dialog.Title = $"Modelos cadastrados ({modelos.Count})";
+                dialog.Title = $"Modelos cadastrados ({grupos.Count})";
             }
             await AtualizarListaAsync();
 
