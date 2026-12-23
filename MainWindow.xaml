@@ -30,7 +30,6 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Menu lateral -->
             <Border Grid.Column="0" Background="#FAFAFA" BorderBrush="#D9E1E4" BorderThickness="0,0,1,0">
                 <Grid Padding="16,22">
                     <Grid.RowDefinitions>
@@ -39,12 +38,10 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-
                     <StackPanel Spacing="4" Margin="4,0,0,28">
                         <TextBlock Text="GERADOR" FontSize="11" FontWeight="SemiBold" Foreground="#71868C" CharacterSpacing="1.5"/>
                         <TextBlock Text="Cartas" FontSize="24" FontWeight="SemiBold" Foreground="#172F36"/>
                     </StackPanel>
-
                     <StackPanel Grid.Row="1" Spacing="6">
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="#E2F4F7" Foreground="#007F9B" Padding="12,10" CornerRadius="8">
                             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -65,7 +62,6 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-
                     <StackPanel Grid.Row="3" Spacing="8">
                         <Border Height="1" Background="#D9E1E4"/>
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#47666F" Padding="12,10" CornerRadius="8">
@@ -79,7 +75,6 @@
                 </Grid>
             </Border>
 
-            <!-- Área de trabalho -->
             <Grid Grid.Column="1" Padding="24,20,24,24">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -99,7 +94,7 @@
                         <TextBlock Text="Gerar cartas" FontSize="26" FontWeight="SemiBold" Foreground="#172F36"/>
                         <TextBlock Text="Consulte registros, configure os documentos e gere os PDFs." FontSize="13" Foreground="#61777E"/>
                     </StackPanel>
-                    <Button Grid.Column="1" VerticalAlignment="Center" Background="#00A0C2" Foreground="White" Padding="16,10" CornerRadius="8">
+                    <Button Grid.Column="1" VerticalAlignment="Center" Background="#00A0C2" Foreground="White" Padding="16,10" CornerRadius="8" Click="AddRecords_Click">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE710;" FontSize="14"/>
                             <TextBlock Text="Adicionar registros" FontWeight="SemiBold"/>
@@ -107,7 +102,6 @@
                     </Button>
                 </Grid>
 
-                <!-- Tabela -->
                 <Border Grid.Row="1" Grid.Column="0" Background="White" BorderBrush="#D9E1E4" BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,0,16,0">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -116,7 +110,6 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -124,42 +117,54 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="3">
                                 <TextBlock Text="Registros adicionados" FontSize="17" FontWeight="SemiBold" Foreground="#172F36"/>
-                                <TextBlock Text="Os registros consultados aparecerão nesta lista." FontSize="12" Foreground="#71868C"/>
+                                <TextBlock Text="Os identificadores informados serão consultados na próxima etapa." FontSize="12" Foreground="#71868C"/>
                             </StackPanel>
                             <Border Grid.Column="1" Background="#F0F5F6" CornerRadius="12" Padding="10,5" VerticalAlignment="Center">
-                                <TextBlock Text="0 registros" FontSize="11" Foreground="#47666F"/>
+                                <TextBlock x:Name="RecordsCountText" Text="0 registros" FontSize="11" Foreground="#47666F"/>
                             </Border>
                         </Grid>
-
                         <Grid Grid.Row="1" Margin="0,18,0,0" Background="#F5F8F9" Padding="10,11">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="34"/>
-                                <ColumnDefinition Width="105"/>
+                                <ColumnDefinition Width="130"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="142"/>
-                                <ColumnDefinition Width="92"/>
+                                <ColumnDefinition Width="110"/>
                             </Grid.ColumnDefinitions>
-                            <CheckBox VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="OS / OBRA" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="CLIENTE" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="3" Text="MODELO" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="4" Text="STATUS" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="TIPO" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="IDENTIFICADOR" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="3" Text="STATUS" FontSize="10" FontWeight="SemiBold" Foreground="#71868C" VerticalAlignment="Center"/>
                         </Grid>
-
                         <Grid Grid.Row="2">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                            <ListView x:Name="RecordsListView" Background="Transparent" BorderThickness="0" SelectionMode="None">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Padding="8,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="22"/>
+                                                <ColumnDefinition Width="130"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="110"/>
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon Glyph="&#xE8A5;" FontSize="14" Foreground="#00A0C2" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Type}" Foreground="#47666F" FontSize="12" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Identifier}" Foreground="#172F36" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="Aguardando API" Foreground="#9A6A18" FontSize="11" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsHitTestVisible="False">
                                 <FontIcon Glyph="&#xE8A5;" FontSize="34" Foreground="#A8BBC0"/>
                                 <TextBlock Text="Nenhum registro adicionado" FontSize="14" FontWeight="SemiBold" Foreground="#47666F" HorizontalAlignment="Center"/>
                                 <TextBlock Text="Use “Adicionar registros” para começar." FontSize="12" Foreground="#8A9DA3" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
-
                         <Grid Grid.Row="3" Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Selecione um registro para configurar a carta." FontSize="11" Foreground="#8A9DA3" VerticalAlignment="Center"/>
+                            <TextBlock Text="Os registros ainda não foram consultados na API." FontSize="11" Foreground="#8A9DA3" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" IsEnabled="False" Background="#00A0C2" Foreground="White" Padding="14,8" CornerRadius="7">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE8A5;" FontSize="13"/>
@@ -170,7 +175,6 @@
                     </Grid>
                 </Border>
 
-                <!-- Pré-visualização -->
                 <Border Grid.Row="1" Grid.Column="1" Background="White" BorderBrush="#D9E1E4" BorderThickness="1" CornerRadius="12" Padding="18">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -187,13 +191,13 @@
                                 <TextBlock Text="Pré-visualização" FontSize="16" FontWeight="SemiBold" Foreground="#172F36"/>
                                 <TextBlock Text="Documento selecionado" FontSize="11" Foreground="#71868C"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="&#xE expand;" FontFamily="Segoe MDL2 Assets" Background="Transparent" Foreground="#47666F" Padding="8"/>
+                            <Button Grid.Column="1" Content="&#xE Expand;" FontFamily="Segoe MDL2 Assets" Background="Transparent" Foreground="#47666F" Padding="8" IsEnabled="False"/>
                         </Grid>
                         <Border Grid.Row="1" Background="#F1F5F6" CornerRadius="8" Margin="0,16,0,16" Padding="14">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                 <FontIcon Glyph="&#xE8A5;" FontSize="30" Foreground="#A8BBC0"/>
                                 <TextBlock Text="Prévia indisponível" FontSize="13" FontWeight="SemiBold" Foreground="#47666F" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Adicione e selecione um registro para visualizar o documento." TextWrapping="Wrap" TextAlignment="Center" FontSize="11" Foreground="#8A9DA3" MaxWidth="220"/>
+                                <TextBlock Text="A pré-visualização será liberada após a consulta e seleção de um registro." TextWrapping="Wrap" TextAlignment="Center" FontSize="11" Foreground="#8A9DA3" MaxWidth="220"/>
                             </StackPanel>
                         </Border>
                         <Grid Grid.Row="2">
