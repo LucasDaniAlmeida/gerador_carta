@@ -154,27 +154,6 @@ namespace gerador_carta
                         }
                     };
 
-                    if (!modelo.Ativo)
-                    {
-                        var ativar = new Button { Content = "Ativar", Padding = new Thickness(10, 5, 10, 5) };
-                        ativar.Click += async (_, _) =>
-                        {
-                            try
-                            {
-                                await _modeloService.AtivarVersaoAsync(modelo.Id);
-                                foreach (var versao in modelos.Where(m => m.GrupoId == modelo.GrupoId))
-                                    versao.Ativo = versao.Id == modelo.Id;
-                                await AtualizarListaAsync();
-                            }
-                            catch (Exception ex)
-                            {
-                                await MostrarAvisoAsync("Não foi possível ativar a versão", ex.Message);
-                            }
-                        };
-                        // A versão pode ser ativada sem alterar ou remover as demais.
-                        var acoesVersao = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ativar } };
-                    }
-
                     var excluir = new Button
                     {
                         Content = "Excluir",
@@ -688,8 +667,10 @@ public sealed class ModeloCartaService
         Directory.CreateDirectory(_pastaDados);
         Directory.CreateDirectory(_pastaModelos);
         if (!File.Exists(ArquivoJson)) return new List<ModeloCarta>();
-        await using var stream = File.OpenRead(ArquivoJson);
-        var modelos = await JsonSerializer.DeserializeAsync<List<ModeloCarta>>(stream, JsonOptions) ?? new List<ModeloCarta>();
+        List<ModeloCarta> modelos;
+        await using (var stream = File.OpenRead(ArquivoJson))
+            modelos = await JsonSerializer.DeserializeAsync<List<ModeloCarta>>(stream, JsonOptions) ?? new List<ModeloCarta>();
+
         bool precisaSalvar = false;
         foreach (var modelo in modelos)
         {
@@ -854,6 +835,15 @@ public sealed class ModeloCartaService
             ?? throw new InvalidOperationException("O modelo não foi encontrado.");
 
         modelos.Remove(modelo);
+        if (modelo.Ativo)
+        {
+            var proximaAtiva = modelos
+                .Where(m => m.GrupoId == modelo.GrupoId)
+                .OrderByDescending(m => m.Versao)
+                .FirstOrDefault();
+            if (proximaAtiva is not null)
+                proximaAtiva.Ativo = true;
+        }
         await SalvarAsync(modelos);
 
         string caminho = Path.GetFullPath(Path.Combine(
