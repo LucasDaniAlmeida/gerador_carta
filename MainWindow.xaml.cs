@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO.Compression;
+using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -14,6 +15,7 @@ namespace gerador_carta
     public sealed partial class MainWindow : Window
     {
         private readonly ObservableCollection<RegistroEntrada> _registros = new();
+        private readonly ModeloCartaService _modeloService = new();
 
         // Paleta oficial do tema claro do Gerador de Cartas.
         private static SolidColorBrush Brush(byte r, byte g, byte b) =>
@@ -34,6 +36,124 @@ namespace gerador_carta
             AppWindow.SetIcon("Assets/AppIcon.ico");
 
             RecordsListView.ItemsSource = _registros;
+        }
+
+        private async void ManageModels_Click(object sender, RoutedEventArgs e)
+        {
+            var modelos = await _modeloService.CarregarAsync();
+            var lista = new ListView { MinWidth = 520, MaxHeight = 320, SelectionMode = ListViewSelectionMode.None };
+            void AtualizarLista()
+            {
+                lista.ItemsSource = null;
+                lista.ItemsSource = modelos.Select(m => new TextBlock
+                {
+                    Text = $"{m.Nome}\\n{m.Origem} • {m.Categoria} • v{m.Versao}",
+                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                    Foreground = CorTexto,
+                    Margin = new Thickness(8, 5, 8, 5)
+                }).ToList();
+            }
+            AtualizarLista();
+
+            var adicionar = new Button
+            {
+                Content = "Importar modelo DOCX",
+                Background = CorCiano,
+                Foreground = Brush(255, 255, 255),
+                Padding = new Thickness(14, 9, 14, 9),
+                CornerRadius = new CornerRadius(7),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            adicionar.Click += async (_, _) =>
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".docx");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                StorageFile? arquivo = await picker.PickSingleFileAsync();
+                if (arquivo is null) return;
+
+                var nome = new TextBox
+                {
+                    Header = "Nome para aparecer no aplicativo",
+                    PlaceholderText = "Ex.: Orçamento — Extensão de Rede",
+                    MinWidth = 420,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda
+                };
+                var origem = new ComboBox
+                {
+                    Header = "Origem",
+                    ItemsSource = new[] { "Caderno", "Despacho" },
+                    SelectedIndex = 0,
+                    MinWidth = 420,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda
+                };
+                var categoria = new ComboBox
+                {
+                    Header = "Organização interna",
+                    ItemsSource = new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" },
+                    SelectedIndex = 0,
+                    MinWidth = 420,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda
+                };
+                var cadastro = new ContentDialog
+                {
+                    Title = "Cadastrar modelo",
+                    Content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = $"Arquivo: {arquivo.Name}", Foreground = CorTextoSecundario }, nome, origem, categoria } },
+                    PrimaryButtonText = "Salvar modelo",
+                    CloseButtonText = "Cancelar",
+                    DefaultButton = ContentDialogButton.Primary,
+                    Background = Brush(255, 255, 255),
+                    Foreground = CorTexto,
+                    BorderBrush = CorBorda,
+                    RequestedTheme = ElementTheme.Light,
+                    XamlRoot = Content.XamlRoot
+                };
+                cadastro.PrimaryButtonClick += (_, args) =>
+                {
+                    if (string.IsNullOrWhiteSpace(nome.Text))
+                    {
+                        nome.Header = "Nome para aparecer no aplicativo — obrigatório";
+                        args.Cancel = true;
+                    }
+                };
+                if (await cadastro.ShowAsync() != ContentDialogResult.Primary) return;
+
+                try
+                {
+                    await _modeloService.AdicionarAsync(arquivo, nome.Text.Trim(), origem.SelectedItem?.ToString() ?? "Caderno", categoria.SelectedItem?.ToString() ?? "Improcedência");
+                    modelos = await _modeloService.CarregarAsync();
+                    AtualizarLista();
+                }
+                catch (Exception ex)
+                {
+                    await MostrarAvisoAsync("Não foi possível salvar o modelo", ex.Message);
+                }
+            };
+
+            var conteudo = new StackPanel { Spacing = 14, Children =
+            {
+                new TextBlock { Text = "Importe um DOCX e defina o nome que será apresentado na seleção de cartas. Os arquivos e cadastros ficam neste computador.", TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Foreground = CorTextoSecundario, MaxWidth = 540 },
+                adicionar,
+                lista
+            }};
+            var dialog = new ContentDialog
+            {
+                Title = $"Modelos cadastrados ({modelos.Count})",
+                Content = conteudo,
+                CloseButtonText = "Fechar",
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda,
+                RequestedTheme = ElementTheme.Light,
+                XamlRoot = Content.XamlRoot
+            };
+            await dialog.ShowAsync();
         }
 
         private async void AddRecords_Click(object sender, RoutedEventArgs e)
@@ -287,5 +407,76 @@ namespace gerador_carta
             Type = type;
             Identifier = identifier;
         }
+    }
+}
+
+public sealed class ModeloCarta
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Nome { get; set; } = "";
+    public string Origem { get; set; } = "Caderno";
+    public string Categoria { get; set; } = "Improcedência";
+    public string Arquivo { get; set; } = "";
+    public int Versao { get; set; } = 1;
+    public bool Ativo { get; set; } = true;
+    public DateTime DataImportacao { get; set; } = DateTime.Now;
+}
+
+public sealed class ModeloCartaService
+{
+    private readonly string _pastaDados = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "Dados");
+    private readonly string _pastaModelos = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "Modelos");
+    private string ArquivoJson => Path.Combine(_pastaDados, "modelos.json");
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public async Task<List<ModeloCarta>> CarregarAsync()
+    {
+        Directory.CreateDirectory(_pastaDados);
+        Directory.CreateDirectory(_pastaModelos);
+        if (!File.Exists(ArquivoJson)) return new List<ModeloCarta>();
+        await using var stream = File.OpenRead(ArquivoJson);
+        return await JsonSerializer.DeserializeAsync<List<ModeloCarta>>(stream, JsonOptions) ?? new List<ModeloCarta>();
+    }
+
+    public async Task AdicionarAsync(StorageFile origemArquivo, string nome, string origem, string categoria)
+    {
+        var modelos = await CarregarAsync();
+        string id = Guid.NewGuid().ToString("N");
+        string pastaRelativa = Path.Combine("Modelos", origem, categoria);
+        string pastaDestino = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, pastaRelativa);
+        Directory.CreateDirectory(pastaDestino);
+        string nomeArquivo = $"{id}.docx";
+        string destino = Path.Combine(pastaDestino, nomeArquivo);
+        using (var input = await origemArquivo.OpenStreamForReadAsync())
+        using (var output = new FileStream(destino, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await input.CopyToAsync(output);
+
+        modelos.Add(new ModeloCarta
+        {
+            Id = id,
+            Nome = nome,
+            Origem = origem,
+            Categoria = categoria,
+            Arquivo = Path.Combine(pastaRelativa, nomeArquivo),
+            DataImportacao = DateTime.Now
+        });
+        try
+        {
+            await SalvarAsync(modelos);
+        }
+        catch
+        {
+            File.Delete(destino);
+            throw;
+        }
+    }
+
+    private async Task SalvarAsync(List<ModeloCarta> modelos)
+    {
+        Directory.CreateDirectory(_pastaDados);
+        string temporario = ArquivoJson + ".tmp";
+        await using (var stream = new FileStream(temporario, FileMode.Create, FileAccess.Write, FileShare.None))
+            await JsonSerializer.SerializeAsync(stream, modelos, JsonOptions);
+        File.Move(temporario, ArquivoJson, true);
     }
 }
