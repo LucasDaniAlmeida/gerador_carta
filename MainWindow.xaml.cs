@@ -162,7 +162,7 @@ namespace gerador_carta
         private static List<string> SepararIdentificadores(string texto)
         {
             return texto
-                .Split(new[] { '\\r', '\\n', ',', ';', '\\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
