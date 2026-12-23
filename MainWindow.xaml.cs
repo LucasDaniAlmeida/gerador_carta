@@ -41,19 +41,133 @@ namespace gerador_carta
         private async void ManageModels_Click(object sender, RoutedEventArgs e)
         {
             var modelos = await _modeloService.CarregarAsync();
-            var lista = new ListView { MinWidth = 520, MaxHeight = 320, SelectionMode = ListViewSelectionMode.None };
-            void AtualizarLista()
+            var lista = new ListView { MinWidth = 520, MaxHeight = 360, SelectionMode = ListViewSelectionMode.None };
+            var dialog = new ContentDialog
             {
-                lista.ItemsSource = null;
-                lista.ItemsSource = modelos.Select(m => new TextBlock
+                Title = $"Modelos cadastrados ({modelos.Count})",
+                CloseButtonText = "Fechar",
+                Background = Brush(255, 255, 255),
+                Foreground = CorTexto,
+                BorderBrush = CorBorda,
+                RequestedTheme = ElementTheme.Light,
+                XamlRoot = Content.XamlRoot
+            };
+
+            async Task AtualizarListaAsync()
+            {
+                var itens = new List<UIElement>();
+                foreach (var modelo in modelos)
                 {
-                    Text = $"{m.Nome}\n{m.Origem} • {m.Categoria} • v{m.Versao}",
-                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-                    Foreground = CorTexto,
-                    Margin = new Thickness(8, 5, 8, 5)
-                }).ToList();
+                    var detalhes = new TextBlock
+                    {
+                        Text = $"{modelo.Origem} • {modelo.Categoria} • v{modelo.Versao} • {(modelo.Ativo ? "Ativo" : "Inativo")}",
+                        Foreground = CorTextoSecundario,
+                        FontSize = 12,
+                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
+                    };
+                    var nomeModelo = new TextBlock
+                    {
+                        Text = modelo.Nome,
+                        Foreground = CorTexto,
+                        FontSize = 14,
+                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
+                    };
+                    var editar = new Button { Content = "Renomear", Padding = new Thickness(10, 5, 10, 5) };
+                    editar.Click += async (_, _) =>
+                    {
+                        var campoNome = new TextBox
+                        {
+                            Header = "Nome de exibição",
+                            Text = modelo.Nome,
+                            MinWidth = 360,
+                            Background = Brush(255, 255, 255),
+                            Foreground = CorTexto,
+                            BorderBrush = CorBorda
+                        };
+                        var edicao = new ContentDialog
+                        {
+                            Title = "Renomear modelo",
+                            Content = campoNome,
+                            PrimaryButtonText = "Salvar",
+                            CloseButtonText = "Cancelar",
+                            DefaultButton = ContentDialogButton.Primary,
+                            Background = Brush(255, 255, 255),
+                            Foreground = CorTexto,
+                            BorderBrush = CorBorda,
+                            RequestedTheme = ElementTheme.Light,
+                            XamlRoot = Content.XamlRoot
+                        };
+                        edicao.PrimaryButtonClick += (_, args) =>
+                        {
+                            if (string.IsNullOrWhiteSpace(campoNome.Text))
+                            {
+                                campoNome.Header = "Nome de exibição — obrigatório";
+                                args.Cancel = true;
+                            }
+                        };
+                        if (await edicao.ShowAsync() != ContentDialogResult.Primary) return;
+                        try
+                        {
+                            await _modeloService.AtualizarNomeAsync(modelo.Id, campoNome.Text.Trim());
+                            modelo.Nome = campoNome.Text.Trim();
+                            await AtualizarListaAsync();
+                        }
+                        catch (Exception ex)
+                        {
+                            await MostrarAvisoAsync("Não foi possível renomear o modelo", ex.Message);
+                        }
+                    };
+
+                    var excluir = new Button
+                    {
+                        Content = "Excluir",
+                        Padding = new Thickness(10, 5, 10, 5),
+                        Foreground = Brush(180, 45, 45)
+                    };
+                    excluir.Click += async (_, _) =>
+                    {
+                        var confirmacao = new ContentDialog
+                        {
+                            Title = "Excluir modelo?",
+                            Content = $"O cadastro “{modelo.Nome}” e o arquivo DOCX correspondente serão excluídos deste computador.",
+                            PrimaryButtonText = "Excluir",
+                            CloseButtonText = "Cancelar",
+                            DefaultButton = ContentDialogButton.Close,
+                            Background = Brush(255, 255, 255),
+                            Foreground = CorTexto,
+                            BorderBrush = CorBorda,
+                            RequestedTheme = ElementTheme.Light,
+                            XamlRoot = Content.XamlRoot
+                        };
+                        if (await confirmacao.ShowAsync() != ContentDialogResult.Primary) return;
+                        try
+                        {
+                            await _modeloService.ExcluirAsync(modelo.Id);
+                            modelos.Remove(modelo);
+                            await AtualizarListaAsync();
+                        }
+                        catch (Exception ex)
+                        {
+                            await MostrarAvisoAsync("Não foi possível excluir o modelo", ex.Message);
+                        }
+                    };
+
+                    var acoes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { editar, excluir } };
+                    var textos = new StackPanel { Spacing = 3, Children = { nomeModelo, detalhes } };
+                    var linha = new Grid { Padding = new Thickness(10, 8, 10, 8) };
+                    linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    Grid.SetColumn(textos, 0);
+                    Grid.SetColumn(acoes, 1);
+                    linha.Children.Add(textos);
+                    linha.Children.Add(acoes);
+                    itens.Add(linha);
+                }
+                lista.ItemsSource = itens;
+                dialog.Title = $"Modelos cadastrados ({modelos.Count})";
             }
-            AtualizarLista();
+            await AtualizarListaAsync();
 
             var adicionar = new Button
             {
@@ -149,17 +263,7 @@ namespace gerador_carta
                 adicionar,
                 lista
             }};
-            var dialog = new ContentDialog
-            {
-                Title = $"Modelos cadastrados ({modelos.Count})",
-                Content = conteudo,
-                CloseButtonText = "Fechar",
-                Background = Brush(255, 255, 255),
-                Foreground = CorTexto,
-                BorderBrush = CorBorda,
-                RequestedTheme = ElementTheme.Light,
-                XamlRoot = Content.XamlRoot
-            };
+            dialog.Content = conteudo;
             await dialog.ShowAsync();
         }
 
@@ -478,6 +582,34 @@ public sealed class ModeloCartaService
             File.Delete(destino);
             throw;
         }
+    }
+
+    public async Task AtualizarNomeAsync(string id, string novoNome)
+    {
+        if (string.IsNullOrWhiteSpace(novoNome))
+            throw new ArgumentException("O nome do modelo não pode ficar vazio.", nameof(novoNome));
+
+        var modelos = await CarregarAsync();
+        var modelo = modelos.FirstOrDefault(m => m.Id == id)
+            ?? throw new InvalidOperationException("O modelo não foi encontrado.");
+        modelo.Nome = novoNome.Trim();
+        await SalvarAsync(modelos);
+    }
+
+    public async Task ExcluirAsync(string id)
+    {
+        var modelos = await CarregarAsync();
+        var modelo = modelos.FirstOrDefault(m => m.Id == id)
+            ?? throw new InvalidOperationException("O modelo não foi encontrado.");
+
+        modelos.Remove(modelo);
+        await SalvarAsync(modelos);
+
+        string caminho = Path.GetFullPath(Path.Combine(
+            Windows.Storage.ApplicationData.Current.LocalFolder.Path, modelo.Arquivo));
+        string raizModelos = Path.GetFullPath(_pastaModelos) + Path.DirectorySeparatorChar;
+        if (caminho.StartsWith(raizModelos, StringComparison.OrdinalIgnoreCase) && File.Exists(caminho))
+            File.Delete(caminho);
     }
 
     private async Task SalvarAsync(List<ModeloCarta> modelos)
