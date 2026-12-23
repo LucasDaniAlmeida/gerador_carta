@@ -42,11 +42,21 @@ namespace gerador_carta
         private async void ManageModels_Click(object sender, RoutedEventArgs e)
         {
             var modelos = await _modeloService.CarregarAsync();
-            var lista = new ListView { MinWidth = 520, MaxHeight = 360, SelectionMode = ListViewSelectionMode.None };
+            var lista = new ListView
+            {
+                MinWidth = 650,
+                MaxHeight = 440,
+                SelectionMode = ListViewSelectionMode.None,
+                Background = Brush(255, 255, 255),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0)
+            };
             var dialog = new ContentDialog
             {
-                Title = $"Modelos cadastrados ({modelos.Count})",
+                Title = "Biblioteca de modelos",
                 CloseButtonText = "Fechar",
+                MaxWidth = 760,
+                MinWidth = 680,
                 Background = Brush(255, 255, 255),
                 Foreground = CorTexto,
                 BorderBrush = CorBorda,
@@ -288,21 +298,33 @@ namespace gerador_carta
                             await MostrarAvisoAsync("Erro ao ativar versão", erroVersao);
                     };
 
+                    EstilizarBotaoSecundario(detalhes);
+                    EstilizarBotaoSecundario(versoes);
+                    EstilizarBotaoSecundario(editar);
+                    EstilizarBotaoSecundario(renomear);
                     var acoes = new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
-                        Spacing = 7,
+                        Spacing = 6,
+                        VerticalAlignment = VerticalAlignment.Center,
                         Children = { detalhes, versoes, editar, renomear }
                     };
-                    var textos = new StackPanel { Spacing = 3, Children = { nome, resumo } };
-                    var linha = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+                    var textos = new StackPanel { Spacing = 5, Children = { nome, resumo } };
+                    var linha = new Grid { Margin = new Thickness(0, 0, 0, 9), Padding = new Thickness(14) };
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     Grid.SetColumn(textos, 0);
                     Grid.SetColumn(acoes, 1);
                     linha.Children.Add(textos);
                     linha.Children.Add(acoes);
-                    itens.Add(linha);
+                    itens.Add(new Border
+                    {
+                        Background = Brush(248, 251, 252),
+                        BorderBrush = CorBorda,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(10),
+                        Child = linha
+                    });
                 }
 
                 lista.ItemsSource = itens;
@@ -396,29 +418,30 @@ namespace gerador_carta
 
                 var nome = new TextBox
                 {
-                    Header = "Nome para aparecer no aplicativo",
+                    Header = "Nome de exibição",
                     PlaceholderText = "Ex.: Orçamento — Extensão de Rede",
-                    MinWidth = 420,
+                    MinWidth = 440,
+                    FontSize = 14,
                     Background = Brush(255, 255, 255),
                     Foreground = CorTexto,
                     BorderBrush = CorBorda
                 };
                 var origem = new ComboBox
                 {
-                    Header = "Origem",
+                    Header = "Origem do documento",
                     ItemsSource = new[] { "Caderno", "Despacho" },
                     SelectedIndex = 0,
-                    MinWidth = 420,
+                    MinWidth = 440,
                     Background = Brush(255, 255, 255),
                     Foreground = CorTexto,
                     BorderBrush = CorBorda
                 };
                 var categoria = new ComboBox
                 {
-                    Header = "Organização interna",
+                    Header = "Categoria",
                     ItemsSource = new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" },
                     SelectedIndex = 0,
-                    MinWidth = 420,
+                    MinWidth = 440,
                     Background = Brush(255, 255, 255),
                     Foreground = CorTexto,
                     BorderBrush = CorBorda
@@ -432,8 +455,42 @@ namespace gerador_carta
                 };
                 var cadastro = new ContentDialog
                 {
-                    Title = "Cadastrar modelo",
-                    Content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = $"Arquivo: {arquivo.Name}", Foreground = CorTextoSecundario }, nome, origem, categoria } },
+                    Title = "Novo modelo",
+                    Content = new StackPanel
+                    {
+                        Spacing = 16,
+                        Children =
+                        {
+                            new TextBlock
+                            {
+                                Text = "Defina como este documento será identificado e organizado no aplicativo.",
+                                TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                                Foreground = CorTextoSecundario,
+                                FontSize = 13,
+                                MaxWidth = 440
+                            },
+                            new Border
+                            {
+                                Background = Brush(248, 251, 252),
+                                BorderBrush = CorBorda,
+                                BorderThickness = new Thickness(1),
+                                CornerRadius = new CornerRadius(8),
+                                Padding = new Thickness(12),
+                                Child = new StackPanel
+                                {
+                                    Spacing = 4,
+                                    Children =
+                                    {
+                                        new TextBlock { Text = "ARQUIVO SELECIONADO", FontSize = 10, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = CorTextoSecundario },
+                                        new TextBlock { Text = arquivo.Name, FontSize = 13, Foreground = CorTexto, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap }
+                                    }
+                                }
+                            },
+                            nome,
+                            origem,
+                            categoria
+                        }
+                    },
                     PrimaryButtonText = "Salvar modelo",
                     CloseButtonText = "Cancelar",
                     DefaultButton = ContentDialogButton.Primary,
@@ -470,11 +527,45 @@ namespace gerador_carta
                 }
             };
 
-            var conteudo = new StackPanel { Spacing = 14, Children =
+            EstilizarBotaoPrimario(adicionar);
+            EstilizarBotaoSecundario(novaVersao);
+            var cabecalho = new StackPanel { Spacing = 5, Children =
             {
-                new TextBlock { Text = "Importe um DOCX e defina o nome que será apresentado na seleção de cartas. Os arquivos e cadastros ficam neste computador.", TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Foreground = CorTextoSecundario, MaxWidth = 540 },
-                adicionar,
-                novaVersao,
+                new TextBlock
+                {
+                    Text = "Gerencie seus documentos",
+                    FontSize = 19,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = CorTexto
+                },
+                new TextBlock
+                {
+                    Text = "Cadastre modelos DOCX, organize por origem e categoria e controle as versões disponíveis para geração.",
+                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                    Foreground = CorTextoSecundario,
+                    FontSize = 13
+                }
+            }};
+            var acoesTopo = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 9,
+                Children = { adicionar, novaVersao }
+            };
+            var conteudo = new StackPanel { Spacing = 16, Children =
+            {
+                cabecalho,
+                new Border { Height = 1, Background = CorBorda },
+                acoesTopo,
+                new TextBlock
+                {
+                    Text = "MODELOS CADASTRADOS",
+                    FontSize = 11,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    CharacterSpacing = 1.1,
+                    Foreground = CorTextoSecundario,
+                    Margin = new Thickness(2, 4, 0, 0)
+                },
                 lista
             }};
             dialog.Content = conteudo;
@@ -698,6 +789,28 @@ namespace gerador_carta
             foreach (char c in cellReference.TakeWhile(char.IsLetter))
                 result = result * 26 + char.ToUpperInvariant(c) - 'A' + 1;
             return result - 1;
+        }
+
+        private static void EstilizarBotaoPrimario(Button botao)
+        {
+            botao.Background = CorCiano;
+            botao.Foreground = Brush(255, 255, 255);
+            botao.BorderBrush = CorCiano;
+            botao.Padding = new Thickness(13, 8, 13, 8);
+            botao.CornerRadius = new CornerRadius(7);
+            botao.FontSize = 12;
+            botao.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        }
+
+        private static void EstilizarBotaoSecundario(Button botao)
+        {
+            botao.Background = Brush(255, 255, 255);
+            botao.Foreground = CorTexto;
+            botao.BorderBrush = CorBorda;
+            botao.BorderThickness = new Thickness(1);
+            botao.Padding = new Thickness(10, 6, 10, 6);
+            botao.CornerRadius = new CornerRadius(7);
+            botao.FontSize = 11;
         }
 
         private async Task MostrarAvisoAsync(string titulo, string mensagem)
