@@ -417,6 +417,8 @@ namespace gerador_carta
     }
 }
 
+namespace gerador_carta
+{
 public sealed class ModeloCarta
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -486,4 +488,6 @@ public sealed class ModeloCartaService
             await JsonSerializer.SerializeAsync(stream, modelos, JsonOptions);
         File.Move(temporario, ArquivoJson, true);
     }
+}
+
 }
