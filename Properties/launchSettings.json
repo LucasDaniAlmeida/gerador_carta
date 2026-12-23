@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "gerador_carta (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "gerador_carta (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

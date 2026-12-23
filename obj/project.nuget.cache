@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "dgSpecHash": "BFzqPKUOUs4=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Lucas Almeida\\Desktop\\C#\\Gerador_Carta\\gerador_carta\\gerador_carta.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.web.webview2\\1.0.3719.77\\microsoft.web.webview2.1.0.3719.77.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windows.ai.machinelearning\\2.5.103\\microsoft.windows.ai.machinelearning.2.5.103.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windows.sdk.buildtools\\10.0.28000.3231\\microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windows.sdk.buildtools.msix\\1.7.251221100\\microsoft.windows.sdk.buildtools.msix.1.7.251221100.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windows.sdk.buildtools.winapp\\0.8.0\\microsoft.windows.sdk.buildtools.winapp.0.8.0.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk\\2.7.2\\microsoft.windowsappsdk.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.ai\\2.7.2\\microsoft.windowsappsdk.ai.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.base\\2.7.2\\microsoft.windowsappsdk.base.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.dwrite\\2.7.2\\microsoft.windowsappsdk.dwrite.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.foundation\\2.7.2\\microsoft.windowsappsdk.foundation.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.interactiveexperiences\\2.7.2\\microsoft.windowsappsdk.interactiveexperiences.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.ml\\2.7.2\\microsoft.windowsappsdk.ml.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.runtime\\2.7.2\\microsoft.windowsappsdk.runtime.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.search\\2.7.2\\microsoft.windowsappsdk.search.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.widgets\\2.7.2\\microsoft.windowsappsdk.widgets.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsappsdk.winui\\2.7.2\\microsoft.windowsappsdk.winui.2.7.2.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\system.numerics.tensors\\9.0.0\\system.numerics.tensors.9.0.0.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windows.sdk.net.ref\\10.0.26100.87\\microsoft.windows.sdk.net.ref.10.0.26100.87.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-x64\\10.0.16\\microsoft.aspnetcore.app.runtime.win-x64.10.0.16.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-x64\\10.0.16\\microsoft.windowsdesktop.app.runtime.win-x64.10.0.16.nupkg.sha512",
+    "C:\\Users\\Lucas Almeida\\.nuget\\packages\\microsoft.netcore.app.runtime.win-x64\\10.0.16\\microsoft.netcore.app.runtime.win-x64.10.0.16.nupkg.sha512"
+  ],
+  "logs": []
+}

@@ -1,0 +1,1 @@
+C:\Users\Lucas Almeida\Desktop\C#\Gerador_Carta\gerador_carta\gerador_carta.csproj;x64
