@@ -232,7 +232,9 @@ namespace gerador_carta
                 var modelosAtivos = modelos.Where(m => m.Ativo).ToList();
                 if (modelosAtivos.Count == 0)
                 {
+                    dialog.Hide();
                     await MostrarAvisoAsync("Nenhum modelo disponível", "Cadastre um modelo antes de importar uma nova versão.");
+                    await dialog.ShowAsync();
                     return;
                 }
 
@@ -280,7 +282,9 @@ namespace gerador_carta
                 }
                 catch (Exception ex)
                 {
+                    dialog.Hide();
                     await MostrarAvisoAsync("Não foi possível importar a nova versão", ex.Message);
+                    await dialog.ShowAsync();
                 }
             };
 
@@ -362,7 +366,9 @@ namespace gerador_carta
                 }
                 catch (Exception ex)
                 {
+                    dialog.Hide();
                     await MostrarAvisoAsync("Não foi possível salvar o modelo", ex.Message);
+                    await dialog.ShowAsync();
                 }
             };
 
