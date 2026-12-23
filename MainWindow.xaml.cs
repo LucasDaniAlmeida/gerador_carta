@@ -128,11 +128,73 @@ namespace gerador_carta
                             await _modeloService.AtualizarNomeAsync(ativo.GrupoId, campo.Text.Trim());
                             foreach (var v in grupo) v.Nome = campo.Text.Trim();
                             await AtualizarListaAsync();
-                            await dialog.ShowAsync();
                         }
                         catch (Exception ex)
                         {
+                            dialog.Hide();
                             await MostrarAvisoAsync("Erro ao renomear", ex.Message);
+                        }
+                        await dialog.ShowAsync();
+                    };
+
+                    var editar = new Button { Content = "Editar", Padding = new Thickness(9, 5, 9, 5) };
+                    editar.Click += async (_, _) =>
+                    {
+                        var campoNome = new TextBox { Header = "Nome de exibição", Text = ativo.Nome, MinWidth = 380 };
+                        var campoOrigem = new ComboBox { Header = "Origem", ItemsSource = new[] { "Caderno", "Despacho" }, SelectedItem = ativo.Origem, MinWidth = 380 };
+                        var campoCategoria = new ComboBox
+                        {
+                            Header = "Categoria",
+                            ItemsSource = ativo.Origem == "Despacho"
+                                ? new[] { "Improcedência" }
+                                : new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" },
+                            SelectedItem = ativo.Categoria,
+                            MinWidth = 380
+                        };
+                        campoOrigem.SelectionChanged += (_, _) =>
+                        {
+                            campoCategoria.ItemsSource = campoOrigem.SelectedItem?.ToString() == "Despacho"
+                                ? new[] { "Improcedência" }
+                                : new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" };
+                            campoCategoria.SelectedIndex = 0;
+                        };
+                        var edicao = new ContentDialog
+                        {
+                            Title = "Editar modelo",
+                            Content = new StackPanel { Spacing = 12, Children = { campoNome, campoOrigem, campoCategoria } },
+                            PrimaryButtonText = "Salvar alterações",
+                            CloseButtonText = "Cancelar",
+                            DefaultButton = ContentDialogButton.Primary,
+                            Background = Brush(255, 255, 255),
+                            Foreground = CorTexto,
+                            BorderBrush = CorBorda,
+                            RequestedTheme = ElementTheme.Light,
+                            XamlRoot = Content.XamlRoot
+                        };
+                        edicao.PrimaryButtonClick += (_, args) =>
+                        {
+                            if (string.IsNullOrWhiteSpace(campoNome.Text) ||
+                                campoOrigem.SelectedItem is null || campoCategoria.SelectedItem is null)
+                                args.Cancel = true;
+                        };
+                        dialog.Hide();
+                        var resultado = await edicao.ShowAsync();
+                        if (resultado == ContentDialogResult.Primary)
+                        {
+                            try
+                            {
+                                await _modeloService.AtualizarDadosAsync(
+                                    ativo.GrupoId,
+                                    campoNome.Text.Trim(),
+                                    campoOrigem.SelectedItem!.ToString()!,
+                                    campoCategoria.SelectedItem!.ToString()!);
+                                modelos = await _modeloService.CarregarAsync();
+                                await AtualizarListaAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                await MostrarAvisoAsync("Erro ao editar modelo", ex.Message);
+                            }
                         }
                         await dialog.ShowAsync();
                     };
@@ -151,25 +213,59 @@ namespace gerador_carta
                                 Text = $"Versão {versao.Versao} • {(versao.Ativo ? "Ativa" : "Inativa")} • {versao.DataImportacao:g}",
                                 Foreground = CorTexto
                             });
+                            var acoesVersao = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
                             if (!versao.Ativo)
                             {
-                                var ativar = new Button { Content = "Ativar esta versão", Padding = new Thickness(9, 5, 9, 5) };
+                                var ativar = new Button { Content = "Ativar", Padding = new Thickness(9, 5, 9, 5) };
                                 ativar.Click += async (_, _) =>
                                 {
                                     try
                                     {
                                         await _modeloService.AtivarVersaoAsync(versao.Id);
-                                        foreach (var v in grupo) v.Ativo = v.Id == versao.Id;
+                                        modelos = await _modeloService.CarregarAsync();
                                         await AtualizarListaAsync();
                                     }
-                                    catch (Exception ex)
-                                    {
-                                        erroVersao = ex.Message;
-                                    }
+                                    catch (Exception ex) { erroVersao = ex.Message; }
                                     janela?.Hide();
                                 };
-                                linhaVersao.Children.Add(ativar);
+                                acoesVersao.Children.Add(ativar);
                             }
+                            var excluir = new Button
+                            {
+                                Content = "Excluir versão",
+                                Padding = new Thickness(9, 5, 9, 5),
+                                IsEnabled = grupo.Count > 1
+                            };
+                            excluir.Click += async (_, _) =>
+                            {
+                                janela?.Hide();
+                                var confirmacao = new ContentDialog
+                                {
+                                    Title = "Excluir versão",
+                                    Content = $"Deseja excluir permanentemente a versão {versao.Versao}? Esta ação não pode ser desfeita.",
+                                    PrimaryButtonText = "Excluir",
+                                    CloseButtonText = "Cancelar",
+                                    DefaultButton = ContentDialogButton.Close,
+                                    Background = Brush(255, 255, 255),
+                                    Foreground = CorTexto,
+                                    BorderBrush = CorBorda,
+                                    RequestedTheme = ElementTheme.Light,
+                                    XamlRoot = Content.XamlRoot
+                                };
+                                if (await confirmacao.ShowAsync() == ContentDialogResult.Primary)
+                                {
+                                    try
+                                    {
+                                        await _modeloService.ExcluirAsync(versao.Id);
+                                        modelos = await _modeloService.CarregarAsync();
+                                        await AtualizarListaAsync();
+                                    }
+                                    catch (Exception ex) { erroVersao = ex.Message; }
+                                }
+                                janela?.Hide();
+                            };
+                            acoesVersao.Children.Add(excluir);
+                            linhaVersao.Children.Add(acoesVersao);
                             painel.Children.Add(linhaVersao);
                         }
                         janela = new ContentDialog
@@ -194,7 +290,7 @@ namespace gerador_carta
                     {
                         Orientation = Orientation.Horizontal,
                         Spacing = 7,
-                        Children = { detalhes, versoes, renomear }
+                        Children = { detalhes, versoes, editar, renomear }
                     };
                     var textos = new StackPanel { Spacing = 3, Children = { nome, resumo } };
                     var linha = new Grid { Margin = new Thickness(0, 5, 0, 5) };
@@ -828,6 +924,67 @@ public sealed class ModeloCartaService
             versao.Nome = novoNome.Trim();
 
         await SalvarAsync(modelos);
+    }
+
+    public async Task AtualizarDadosAsync(string grupoId, string novoNome, string novaOrigem, string novaCategoria)
+    {
+        if (string.IsNullOrWhiteSpace(novoNome))
+            throw new ArgumentException("O nome do modelo não pode ficar vazio.", nameof(novoNome));
+        if (novaOrigem is not ("Caderno" or "Despacho"))
+            throw new ArgumentException("Origem inválida.", nameof(novaOrigem));
+        var categoriasValidas = novaOrigem == "Despacho"
+            ? new[] { "Improcedência" }
+            : new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" };
+        if (!categoriasValidas.Contains(novaCategoria))
+            throw new ArgumentException("A categoria selecionada não é válida para esta origem.", nameof(novaCategoria));
+
+        var modelos = await CarregarAsync();
+        var grupo = modelos.Where(m => m.GrupoId == grupoId).ToList();
+        if (grupo.Count == 0)
+            throw new InvalidOperationException("O modelo não foi encontrado.");
+
+        var movimentacoes = new List<(string Origem, string Destino)>();
+        try
+        {
+            foreach (var versao in grupo)
+            {
+                string caminhoAtual = Path.GetFullPath(Path.Combine(
+                    Windows.Storage.ApplicationData.Current.LocalFolder.Path, versao.Arquivo));
+                string pastaRelativa = Path.Combine("Modelos", novaOrigem, novaCategoria);
+                string pastaNova = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, pastaRelativa);
+                Directory.CreateDirectory(pastaNova);
+                string destino = Path.Combine(pastaNova, Path.GetFileName(caminhoAtual));
+                if (!File.Exists(caminhoAtual))
+                    throw new FileNotFoundException("Não foi possível localizar um arquivo DOCX de uma das versões.", caminhoAtual);
+                if (File.Exists(destino) && !string.Equals(caminhoAtual, destino, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Já existe um arquivo com o mesmo nome no destino.");
+
+                if (!string.Equals(caminhoAtual, destino, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Move(caminhoAtual, destino);
+                    movimentacoes.Add((caminhoAtual, destino));
+                }
+                versao.Arquivo = Path.Combine(pastaRelativa, Path.GetFileName(destino));
+                versao.Nome = novoNome.Trim();
+                versao.Origem = novaOrigem;
+                versao.Categoria = novaCategoria;
+            }
+            await SalvarAsync(modelos);
+        }
+        catch
+        {
+            foreach (var movimento in movimentacoes.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(movimento.Origem)!);
+                    if (File.Exists(movimento.Destino))
+                        File.Move(movimento.Destino, movimento.Origem, true);
+                }
+                catch { }
+            }
+            throw;
+        }
     }
 
     public async Task ExcluirAsync(string id)
