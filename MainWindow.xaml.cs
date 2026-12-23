@@ -101,6 +101,13 @@ namespace gerador_carta
                     Foreground = CorTexto,
                     BorderBrush = CorBorda
                 };
+                origem.SelectionChanged += (_, _) =>
+                {
+                    categoria.ItemsSource = origem.SelectedItem?.ToString() == "Despacho"
+                        ? new[] { "Improcedência" }
+                        : new[] { "Improcedência", "Orçamento", "Suspensão", "Relatório de Ligação" };
+                    categoria.SelectedIndex = 0;
+                };
                 var cadastro = new ContentDialog
                 {
                     Title = "Cadastrar modelo",
